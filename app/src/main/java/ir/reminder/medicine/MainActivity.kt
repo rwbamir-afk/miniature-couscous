@@ -7,6 +7,9 @@ import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,12 +19,14 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var list: LinearLayout
-    private val pad get() = (16 * resources.displayMetrics.density).toInt()
+    private lateinit var countLabel: TextView
+    private val pad get() = dp(18)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,45 +35,98 @@ class MainActivity : Activity() {
         ReminderScheduler.scheduleAll(this)
     }
 
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
         }
     }
 
+    private fun rounded(color: Int, radius: Int, strokeColor: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (strokeColor != null) setStroke(dp(1), strokeColor)
+        }
+
+    private fun label(text: String, size: Float, color: Int, bold: Boolean = false): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, Typeface.BOLD)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setBackgroundColor(0xFFF7F8FC.toInt())
+            setPadding(dp(18), dp(18), dp(18), dp(12))
+            setBackgroundColor(Color.rgb(246, 248, 244))
         }
-        val title = TextView(this).apply {
-            text = "یادآور دارو"
-            textSize = 27f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF183153.toInt())
-            setPadding(0, pad, 0, pad)
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(22), dp(22), dp(22), dp(22))
+            background = rounded(Color.rgb(30, 91, 72), 24)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        val subtitle = TextView(this).apply {
-            text = "داروها و ساعت یادآوری را ثبت کنید"
-            textSize = 17f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF536579.toInt())
-            setPadding(0, 0, 0, pad)
+        header.addView(label("یادآور دارو", 27f, Color.WHITE, true))
+        header.addView(label("برنامه‌ی داروهای روزانه", 16f, Color.rgb(222, 241, 231)).apply {
+            setPadding(0, dp(7), 0, dp(16))
+        })
+        val summary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
+        summary.addView(label("یادآوری‌های ثبت‌شده", 14f, Color.rgb(230, 245, 235)),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        countLabel = label("۰ دارو", 16f, Color.WHITE, true).apply {
+            background = rounded(Color.rgb(53, 119, 93), 30)
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        summary.addView(countLabel)
+        header.addView(summary)
+        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(22) })
+
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        section.addView(label("داروهای من", 21f, Color.rgb(37, 57, 48), true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        section.addView(label("هر روز", 14f, Color.rgb(87, 112, 98)))
+        root.addView(section, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            addView(list)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
         val add = Button(this).apply {
-            text = "＋ افزودن داروی جدید"
-            textSize = 19f
+            text = "＋   افزودن داروی جدید"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            isAllCaps = false
+            background = rounded(Color.rgb(42, 120, 88), 18)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { showAddDialog() }
         }
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(title)
-        root.addView(subtitle)
-        root.addView(add, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad })
-        val scroll = android.widget.ScrollView(this)
-        scroll.addView(list)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(add, LinearLayout.LayoutParams(-1, dp(58)).apply {
+            topMargin = dp(12)
+            bottomMargin = dp(8)
+        })
+        root.addView(label("برای تغییر ساعت، یادآوری را حذف و دوباره ثبت کنید.", 12f, Color.rgb(112, 126, 116)).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, dp(3))
+        })
         setContentView(root)
         renderList()
     }
@@ -76,76 +134,119 @@ class MainActivity : Activity() {
     private fun renderList() {
         list.removeAllViews()
         val items = MedicineStore.all(this)
+        countLabel.text = "${items.size} دارو"
         if (items.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = "هنوز دارویی ثبت نشده است.\nبرای شروع، دکمه افزودن دارو را بزنید."
-                textSize = 18f
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setTextColor(0xFF536579.toInt())
-                setPadding(pad, pad * 2, pad, pad * 2)
+                setPadding(dp(22), dp(30), dp(22), dp(30))
+                background = rounded(Color.WHITE, 22, Color.rgb(225, 234, 225))
+            }
+            empty.addView(label("＋", 34f, Color.rgb(55, 130, 94), true).apply { gravity = Gravity.CENTER })
+            empty.addView(label("هنوز دارویی ثبت نشده", 19f, Color.rgb(45, 65, 53), true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(8), 0, dp(6))
             })
+            empty.addView(label("برای شروع، داروی موردنظر را اضافه کنید.", 14f, Color.rgb(105, 119, 108)).apply {
+                gravity = Gravity.CENTER
+            })
+            list.addView(empty)
         }
         items.forEach { medicine ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(pad, pad, pad, pad)
-                setBackgroundColor(0xFFFFFFFF.toInt())
+                setPadding(dp(18), dp(16), dp(18), dp(16))
+                background = rounded(Color.WHITE, 20, Color.rgb(229, 235, 228))
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
-            val name = TextView(this).apply {
-                text = medicine.name
-                textSize = 22f
-                setTextColor(0xFF183153.toInt())
+            val top = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
             }
-            val time = TextView(this).apply {
-                text = String.format(Locale.US, "%02d:%02d — هر روز", medicine.hour, medicine.minute)
-                textSize = 18f
-                setTextColor(0xFF536579.toInt())
-                setPadding(0, 6, 0, 8)
+            top.addView(label("✚", 20f, Color.rgb(42, 120, 88), true).apply {
+                gravity = Gravity.CENTER
+                background = rounded(Color.rgb(232, 244, 235), 14)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            })
+            top.addView(label(medicine.name, 20f, Color.rgb(37, 57, 48), true),
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12); marginEnd = dp(8) })
+            card.addView(top)
+
+            val timeRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(0, dp(14), 0, dp(12))
             }
+            timeRow.addView(label("◷", 19f, Color.rgb(42, 120, 88), true))
+            timeRow.addView(label(String.format(Locale.US, "%02d:%02d", medicine.hour, medicine.minute), 24f, Color.rgb(36, 75, 57), true).apply {
+                setPadding(dp(8), 0, dp(8), 0)
+            })
+            timeRow.addView(label("هر روز", 14f, Color.rgb(102, 119, 107)))
+            card.addView(timeRow)
+
             val remove = Button(this).apply {
                 text = "حذف یادآوری"
+                textSize = 14f
+                isAllCaps = false
+                setTextColor(Color.rgb(160, 72, 65))
+                background = rounded(Color.rgb(255, 244, 241), 12)
                 setOnClickListener {
-                    ReminderScheduler.cancel(this@MainActivity, medicine)
-                    MedicineStore.remove(this@MainActivity, medicine.id)
-                    renderList()
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("حذف یادآوری")
+                        .setMessage("یادآوری «${medicine.name}» حذف شود؟")
+                        .setNegativeButton("انصراف", null)
+                        .setPositiveButton("حذف") { _, _ ->
+                            ReminderScheduler.cancel(this@MainActivity, medicine)
+                            MedicineStore.remove(this@MainActivity, medicine.id)
+                            renderList()
+                        }.show()
                 }
             }
-            card.addView(name)
-            card.addView(time)
-            card.addView(remove)
-            val lp = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = pad }
-            list.addView(card, lp)
+            card.addView(remove, LinearLayout.LayoutParams(-1, dp(46)))
+            list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
     }
 
     private fun showAddDialog() {
         val input = EditText(this).apply {
-            hint = "نام دارو"
-            textSize = 20f
+            hint = "مثلاً: قرص صبح"
+            textSize = 18f
             setSingleLine(true)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(Color.rgb(247, 249, 246), 14, Color.rgb(218, 229, 218))
         }
         var hour = 8
         var minute = 0
         val timeButton = Button(this).apply {
-            text = "انتخاب ساعت: 08:00"
+            text = "◷   انتخاب ساعت: 08:00"
+            textSize = 17f
+            isAllCaps = false
+            setTextColor(Color.rgb(39, 91, 66))
+            background = rounded(Color.rgb(231, 243, 234), 14)
             setOnClickListener {
                 TimePickerDialog(this@MainActivity, { _, h, m ->
-                    hour = h; minute = m
-                    text = String.format(Locale.US, "ساعت انتخاب‌شده: %02d:%02d", h, m)
+                    hour = h
+                    minute = m
+                    text = String.format(Locale.US, "◷   ساعت انتخاب‌شده: %02d:%02d", h, m)
                 }, hour, minute, true).show()
             }
         }
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, 0)
-            addView(input)
-            addView(timeButton)
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(label("نام دارو", 15f, Color.rgb(67, 86, 72), true).apply {
+                setPadding(0, 0, 0, dp(7))
+            })
+            addView(input, LinearLayout.LayoutParams(-1, dp(54)))
+            addView(timeButton, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(14) })
         }
         AlertDialog.Builder(this)
-            .setTitle("افزودن دارو")
+            .setTitle("افزودن داروی جدید")
             .setView(layout)
-            .setPositiveButton("ذخیره") { _, _ ->
+            .setPositiveButton("ذخیره یادآوری") { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty()) {
                     val id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
